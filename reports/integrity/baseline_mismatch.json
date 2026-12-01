@@ -1,0 +1,52 @@
+{
+  "upstream_sha": "73a5f9d4a624a37dfad0f943093187af06bae5e3",
+  "upstream_source": "gh api andypan0214/heart-molecular-pretraining",
+  "n_protected": 69,
+  "findings": [
+    {
+      "path": "model/HEART_H200_checkpoint_best_embedding_evaluation.ipynb",
+      "expected_upstream_git_blob_sha1": "ea11aa2fbb051f7e7c858ddcd4f5b62f48dc2cb3",
+      "actual_git_blob_sha1": "3602fb78953cf62858af86d4d48cecdbb0518934",
+      "approved_migration_git_blob_sha1": "57a54e956b804081d4e0049e1301ae5ad83c7ba5",
+      "approved_migration_reason": "Home-code / Project-data / Slurm-log path and associated human-readable documentation only",
+      "size_bytes": 94741,
+      "classification": {
+        "causes": [
+          "metadata-only",
+          "outputs-only",
+          "path-migration",
+          "key-order-only"
+        ],
+        "notes": [
+          "metadata.language_info: {\"name\": \"python\", \"version\": \"3.11\"} -> {\"codemirror_mode\": {\"name\": \"ipython\", \"version\": 3}, \"file_extension\": \".py\", \"mimetype\"",
+          "execution outputs/counts differ in cells [2, 3]",
+          "  cell[3] recorded RuntimeError: H200 evaluation locked: first verify Job 1013079 has finished and checkpoint_best.pt is no longer being written. Only then set H200_EVALUATION_APPROVED=True in ",
+          "cell[3]: HPC deployment paths only",
+          "per-cell JSON key order differs in 22/31 cells (cell[2]: upstream ['cell_type', 'id', 'execution_count', 'metadata', 'outputs', 'source'] vs current ['cell_type', 'execution_count', 'id', 'metadata', 'outputs', 'source'])"
+        ],
+        "benign": true
+      }
+    },
+    {
+      "path": "model/pretrain/notebooks/HEART_HPC_Validation.ipynb",
+      "expected_upstream_git_blob_sha1": "27d94cb3aa766698b93676a52f5bd1d22fbfb705",
+      "actual_git_blob_sha1": "53502058a7f47b82f784349eac09f445057c0403",
+      "approved_migration_git_blob_sha1": null,
+      "approved_migration_reason": null,
+      "size_bytes": 42897,
+      "classification": {
+        "causes": [
+          "metadata-only",
+          "key-order-only"
+        ],
+        "notes": [
+          "metadata.kernelspec: {\"display_name\": \"Python 3.11 (heart_gpu)\", \"language\": \"python\", \"name\": \"heart_gpu\"} -> {\"display_name\": \"Python (heart_gpu)\", \"language\": \"python\", \"name\": \"heart_gpu\"}",
+          "metadata.language_info: {\"name\": \"python\", \"version\": \"3.11\"} -> {\"codemirror_mode\": {\"name\": \"ipython\", \"version\": 3}, \"file_extension\": \".py\", \"mimetype\"",
+          "per-cell JSON key order differs in 50/50 cells (cell[0]: upstream ['cell_type', 'metadata', 'source', 'id'] vs current ['cell_type', 'id', 'metadata', 'source'])"
+        ],
+        "benign": true
+      }
+    }
+  ],
+  "all_benign": true
+}

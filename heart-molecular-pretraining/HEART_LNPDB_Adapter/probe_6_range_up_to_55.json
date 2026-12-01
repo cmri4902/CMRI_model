@@ -1,0 +1,70 @@
+{
+  "2d_added_by_loader": true,
+  "conformer_policy": "lumi-smi2coords-pretrain-v1 (ETKDGv3 fast-then-retry, MMFF, D1-D6)",
+  "failed": 0,
+  "passed": 6,
+  "production_slots": 10,
+  "results": [
+    {
+      "molecule_id": "cb0b4fc82ab57e127ea4",
+      "n_2d_filled": 0,
+      "n_3d_success": 10,
+      "n_distinct_3d": 9,
+      "n_heavy_atoms": 14,
+      "n_slots": 10,
+      "seconds": 0.38,
+      "status": "PASS"
+    },
+    {
+      "molecule_id": "94bbd33eb9a79adf3c7b",
+      "n_2d_filled": 0,
+      "n_3d_success": 10,
+      "n_distinct_3d": 9,
+      "n_heavy_atoms": 34,
+      "n_slots": 10,
+      "seconds": 2.24,
+      "status": "PASS"
+    },
+    {
+      "molecule_id": "ec02de437d0fec2b34f1",
+      "n_2d_filled": 0,
+      "n_3d_success": 10,
+      "n_distinct_3d": 9,
+      "n_heavy_atoms": 40,
+      "n_slots": 10,
+      "seconds": 2.157,
+      "status": "PASS"
+    },
+    {
+      "molecule_id": "ae356de38fccede9724a",
+      "n_2d_filled": 0,
+      "n_3d_success": 10,
+      "n_distinct_3d": 9,
+      "n_heavy_atoms": 45,
+      "n_slots": 10,
+      "seconds": 4.32,
+      "status": "PASS"
+    },
+    {
+      "molecule_id": "faa7aa040f5db77b89e8",
+      "n_2d_filled": 0,
+      "n_3d_success": 10,
+      "n_distinct_3d": 9,
+      "n_heavy_atoms": 49,
+      "n_slots": 10,
+      "seconds": 3.269,
+      "status": "PASS"
+    },
+    {
+      "molecule_id": "fff8b162993f33fe6082",
+      "n_2d_filled": 0,
+      "n_3d_success": 10,
+      "n_distinct_3d": 9,
+      "n_heavy_atoms": 55,
+      "n_slots": 10,
+      "seconds": 5.278,
+      "status": "PASS"
+    }
+  ],
+  "tested": 6
+}

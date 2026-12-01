@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# CMRI_model orchestrator for NEW lipid-library and continual-pretraining jobs.
+# Safe by default: previews only; nothing is submitted without --submit.
+#   bin/cmri_model check | library ... | continual ... | evaluate --check | baseline | render <profile>
+# Python: $CMRI_MODEL_PYTHON or $HEART_PYTHON, else the heart_gpu env, else python3 (needs PyYAML).
+# The frozen general pretraining launchers are NOT driven by this tool.
+set -eo pipefail
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+py="${CMRI_MODEL_PYTHON:-${HEART_PYTHON:-}}"
+if [ -z "$py" ]; then
+    for cand in /home/ypan/.conda/envs/heart_gpu/bin/python python3 python; do
+        if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import yaml' >/dev/null 2>&1; then
+            py="$cand"; break
+        fi
+    done
+fi
+[ -n "$py" ] || { echo "ERROR: no python with PyYAML found (set HEART_PYTHON)" >&2; exit 1; }
+cd "$repo/model/pretrain"
+export PYTHONNOUSERSITE=1
+exec "$py" -m heart_v2 "$@"

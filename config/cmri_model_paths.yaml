@@ -1,0 +1,213 @@
+# =============================================================================
+# CMRI_model — HPC path contract for the clone
+#
+# The GitHub clone contains NO data, NO checkpoints and NO run outputs. It
+# reaches them through the settings below, so a clone can be pointed at a
+# different allocation (or a test sandbox) without editing any script.
+#
+# PRECEDENCE (highest first)
+#   1. the CMRI_* environment variables named in `env` on each entry
+#   2. CMRI_MODEL_PATHS=<other yaml>   (a whole alternative file)
+#   3. this file
+#
+# Nothing here is created, copied or written by reading this file. Every path
+# marked `access: read-only` must be treated as read-only by every script in
+# this repository, and the pre-flights refuse to write to them.
+#
+# WHAT MUST NOT CHANGE
+#   The H200 General checkpoint keeps its original filename, its original
+#   directory and its original `heart-h200-b448-v1` run name. The project was
+#   renamed to CMRI_model; the completed checkpoint was not. Copying it into
+#   this repository, renaming it, or rerunning general pretraining because of
+#   the rename are all explicitly out of scope. Strict state-dict loading
+#   against the revised source is verified by
+#   `tools/verify_checkpoint_compatibility.py`.
+# =============================================================================
+version: 1
+project: CMRI_model
+
+models:
+  # Display names used in figures, notebook titles, reports and run labels.
+  general:
+    display_name: CMRI_model-General
+    run_name: heart-h200-b448-v1        # HISTORICAL run name; never renamed
+    note: existing H200 general checkpoint; no new general training
+  arm_a:
+    display_name: CMRI_model-Ugi
+    run_name: CMRI_model-continual-ugi
+    lnpdb_presentation_fraction: 0.0
+  arm_b:
+    display_name: CMRI_model-Ugi-LNPDB
+    run_name: CMRI_model-continual-ugi-lnpdb
+    lnpdb_presentation_fraction: 0.05
+
+paths:
+  # --------------------------------------------------------------- code (Home)
+  deployment_root:
+    value: /home/ypan/heart_liver/model_train/CMRI_model
+    env: CMRI_DEPLOYMENT_ROOT
+    access: read-write
+    note: NEW isolated deployment root; holds heart-molecular-pretraining/ and
+          validation/ as siblings, exactly as this repository does
+  source_checkout:
+    value: /home/ypan/heart_liver/model_train/CMRI_model/heart-molecular-pretraining
+    env: CMRI_SOURCE_CHECKOUT
+    access: read-write
+  validation_checkout:
+    value: /home/ypan/heart_liver/model_train/CMRI_model/validation
+    env: CMRI_VALIDATION_CHECKOUT
+    access: read-write
+  unicore_src:
+    value: /home/ypan/heart_liver/model_train/third_party/Uni-Core
+    env: CMRI_UNICORE_SRC
+    access: read-only
+    pinned_commit: ace6fae1c8479a9751f2bb1e1d6e4047427bc134
+  conda_env:
+    value: /home/ypan/.conda/envs/heart_gpu
+    env: CMRI_CONDA_ENV
+    access: read-only
+    note: environment name kept as heart_gpu; renaming it would break every
+          recorded job command and the pinned Uni-Core install
+
+  # -------------------------------------------------- historical code (frozen)
+  legacy_active_source:
+    value: /home/ypan/heart_liver/model_train/heart-molecular-pretraining
+    env: CMRI_LEGACY_SOURCE
+    access: read-only
+    note: the Nov 25 active checkout; kept for backward compatibility and
+          rollback. Development happens in deployment_root, not here.
+  legacy_rollback_source:
+    value: /home/ypan/heart_liver/model_train/heart-molecular-pretraining-v2
+    env: CMRI_LEGACY_ROLLBACK_SOURCE
+    access: read-only
+  legacy_validation:
+    value: /home/ypan/heart_liver/model_train/validation
+    env: CMRI_LEGACY_VALIDATION
+    access: read-only
+
+  # ------------------------------------------------------------- data (Project)
+  general_data:
+    value: /project/yli4/ypan/UniMolReference/ligand_data/ligands
+    env: CMRI_GENERAL_DATA
+    access: read-only
+    note: train.lmdb, valid.lmdb, dict.txt. dict.txt is the pretrained
+          vocabulary and must never be rebuilt or reordered.
+  virtual_library_root:
+    value: /project/yli4/ypan/lipid_library
+    env: CMRI_VIRTUAL_LIBRARY_ROOT
+    access: read-only
+  ugi_splits:
+    value: /project/yli4/ypan/lipid_library/lmdb/splits.json
+    env: CMRI_UGI_SPLITS
+    access: read-only
+  ugi_building_blocks:
+    value: /project/yli4/ypan/lipid_library/input/LUMI_virtual_library_training_lipidLike.xlsx
+    env: CMRI_UGI_BUILDING_BLOCKS
+    access: read-only
+  lnpdb_input:
+    value: /project/yli4/ypan/lipid_library/input/LNPDB.csv
+    env: CMRI_LNPDB_INPUT
+    access: read-only
+  lnpdb_prepared:
+    value: /project/yli4/ypan/lipid_library/lnpdb_heart/prepared/lnpdb_unique_prepared.csv
+    env: CMRI_LNPDB_PREPARED
+    access: read-only
+  lnpdb_lmdb_root:
+    value: /project/yli4/ypan/lipid_library/lnpdb_heart/lmdb_full
+    env: CMRI_LNPDB_LMDB_ROOT
+    access: read-only
+  lnpdb_splits:
+    value: /project/yli4/ypan/lipid_library/lnpdb_heart/lmdb_full/splits.json
+    env: CMRI_LNPDB_SPLITS
+    access: read-only
+    note: REQUIRED by arm B. Verify it exists and passes
+          pretrain/tools/check_lnpdb_readiness.py before submitting arm B.
+
+  # ------------------------------------------------- checkpoints (Project, RO)
+  general_checkpoint:
+    value: /project/yli4/ypan/runs/h200/full/heart-h200-b448-v1/checkpoint_best.pt
+    env: CMRI_GENERAL_CHECKPOINT
+    access: read-only
+    note: THE protected H200 General checkpoint, 1,000,000 updates, batch 448,
+          best total validation loss 0.624. Both arms initialise from this
+          exact file. Never copied into Git, never renamed, never retrained
+          because of the project rename.
+  general_run_dir:
+    value: /project/yli4/ypan/runs/h200/full/heart-h200-b448-v1
+    env: CMRI_GENERAL_RUN_DIR
+    access: read-only
+  historical_continual_runs:
+    value: /project/yli4/ypan/runs/h200/continual
+    env: CMRI_HISTORICAL_CONTINUAL_RUNS
+    access: read-only
+  historical_pilot_runs:
+    value: /project/yli4/ypan/heart_pilot_runs/continual
+    env: CMRI_HISTORICAL_PILOT_RUNS
+    access: read-only
+    note: heart-pilot-a-pilot and heart-pilot-b-pilot. Historical labels are
+          never reused or relabelled as the new production arms.
+
+  # ------------------------------------------- NEW outputs (Project, writable)
+  training_output_root:
+    value: /project/yli4/ypan/runs/h200/CMRI_model
+    env: CMRI_OUTPUT_ROOT
+    access: read-write
+    note: new production training outputs only. Arm run directories are
+          <training_output_root>/arms/<run name>; Slurm logs go to
+          <training_output_root>/slurm.
+  evaluation_output_root:
+    value: /project/yli4/ypan/heart_evaluation/CMRI_model
+    env: CMRI_EVAL_ROOT
+    access: read-write
+    note: new large evaluation outputs only (batch-448 contrastive tables,
+          atom-reconstruction recomputation, chemistry revision evidence)
+  historical_evaluation_root:
+    value: /project/yli4/ypan/heart_evaluation/general_audit_10k_v2
+    env: CMRI_HISTORICAL_EVAL_ROOT
+    access: read-only
+    note: the existing 10K batch-8 evaluation. checkpoint_evaluation/
+          train_10k_batch8 and full_10k_batch8 are INPUTS and are never
+          modified or overwritten by this revision.
+
+slurm:
+  partition: gpu
+  gres: gpu:h200:1
+  cpus_per_task: 16
+  mem: 200G
+  time: "2-00:00:00"
+  signal: "B:USR1@1800"
+  log_pattern: "%x-%j"
+  job_name_prefix: cmri-model
+
+training:
+  # Matched configuration for BOTH arms. The only intended difference between
+  # the arms is models.arm_*.lnpdb_presentation_fraction.
+  max_steps: 200000
+  lr: 2.0e-5
+  warmup_updates: 1000
+  weight_decay: 1.0e-4
+  batch_size: 448              # == the contrastive group size
+  update_freq: 1
+  n_gpu: 1
+  seed: 1
+  num_workers: 4
+  general_presentation_fraction: 0.0   # NO general replay in either arm
+  source_virtual_epoch_groups: 5000
+  contrastive_loss: 10.0
+  masked_token_loss: 0.5
+  masked_coord_loss: 1
+  masked_dist_loss: 5
+  x_norm_loss: 0.01
+  delta_pair_repr_norm_loss: 0.01
+  contrastive_view_mode: independent
+  save_interval_updates: 1000
+  validate_interval_updates: 1000
+  valid_subsets_arm_a: valid,valid_general
+  valid_subsets_arm_b: valid,valid_general,valid_lnpdb
+
+evaluation:
+  contrastive_group_size: 448
+  inference_batch_size: 8      # the historical frozen-evaluation batch size
+  temperature: 0.1
+  atom_frequent_element_min_support: 500
+  reserved_experimental_test_set_size: 1056

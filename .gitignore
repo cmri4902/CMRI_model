@@ -1,0 +1,283 @@
+# =============================================================================
+# CMRI_model — repository ignore rules
+#
+# Intended remote: https://github.com/cmri4902/CMRI_model  (SUBJECT TO
+# INSTITUTIONAL AUTHORIZATION; nothing is pushed without it.)
+#
+# This repository is SOURCE-FOCUSED and must stay lightweight. Research
+# results are NOT deleted: they stay in the working directory and on the HPC
+# Project filesystem, and are simply never tracked here.
+#
+# READ THIS BEFORE YOU PUSH
+# -------------------------
+# Adding a path here does NOT untrack a file that git already tracks. If a
+# large or restricted file was ever committed it stays in history and still
+# ships with every clone. Run
+#
+#     python tools/repo_audit.py --strict
+#
+# which reports repository size, the largest files, every tracked path that
+# matches a restricted pattern, and the exact `git rm --cached` commands
+# needed. Untracking rewrites nothing already in history: if a restricted file
+# reached a commit, that history must be rewritten or the repository recreated
+# before publication. Treat that as a blocker, not a cleanup task.
+# =============================================================================
+
+# ----------------------------------------------------------------- run outputs
+# Any runs/ directory at any depth, plus the training/evaluation output trees.
+runs/
+**/runs/
+run_outputs/
+**/slurm/
+slurm-*.out
+slurm-*.err
+*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9].out
+*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9].err
+jobs/
+provenance/
+
+# ------------------------------------------------------- checkpoints / weights
+# The H200 General checkpoint and every continual checkpoint stay on Project
+# (/project/yli4/ypan/runs/h200/...). They are NEVER copied into this repo:
+# copying would duplicate protected research weights, break the recorded
+# checkpoint path in run provenance, and make the clone enormous.
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.onnx
+*.h5
+*.hdf5
+*.pb
+*.tflite
+*.pkl
+*.pickle
+*.joblib
+checkpoint_*.pt
+continual_init.pt
+*.pt.tmp
+
+# ------------------------------------------------------------------- databases
+*.lmdb
+*.lmdb/
+**/*.lmdb
+data.mdb
+lock.mdb
+*.mdb
+*.sqlite
+*.sqlite3
+*.db
+*.duckdb
+
+# -------------------------------------------------- generated numeric arrays
+# Embeddings and evaluation arrays are regenerable from a checkpoint + manifest.
+*.npy
+*.npz
+*.memmap
+*.feather
+*.parquet
+*.arrow
+*.pt.npy
+
+# ----------------------------------------------------- raw data and archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.tar.bz2
+*.tar.xz
+*.7z
+*.rar
+*.gz
+*.bz2
+*.xz
+*.zst
+*.sdf
+*.sdf.gz
+*.mol2
+*.pdb
+*.pdbqt
+*.cif
+*.mmcif
+*.xtc
+*.dcd
+*.trr
+
+# Input chemistry sheets and raw source tables are restricted research data.
+# model/pretrain/lipid_library/inputs/ holds the LUMI-lab-derived building-block
+# workbook; LNPDB.csv and the prepared/rejected tables hold third-party data.
+model/pretrain/lipid_library/inputs/
+**/lipid_library/inputs/
+HEART_LNPDB_Adapter/prepared/
+**/LNPDB*.csv
+**/lnpdb_unique_prepared.csv
+**/lnpdb_rejected.csv
+
+# ----------------------------------------------------- logs and TensorBoard
+*.log
+*.log.*
+train-*.log
+memory-*.tsv
+tsb/
+**/tsb/
+events.out.tfevents.*
+tensorboard/
+runs_tb/
+*.tfevents
+wandb/
+mlruns/
+lightning_logs/
+
+# ------------------------------------------------------- caches / temporaries
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+*.egg-info/
+build/
+dist/
+.eggs/
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+*.tmp
+*.temp
+*.tmp.*
+*.bak.local
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+.venv/
+venv/
+env/
+.env
+.envrc
+.idea/
+.vscode/
+*.code-workspace
+
+# --------------------------------------------- restricted / unapproved output
+# Evidence and figure trees hold unpublished research output, internal HPC
+# paths and executed notebook results. They are kept LOCALLY (and on the HPC)
+# and are excluded from the public clone until CMRI clears their content.
+# Un-ignore a specific cleared file with an explicit `!` rule in a review
+# commit, never by deleting a rule below.
+validation/evidence/
+validation/figures_for_slides/
+validation/logs/
+reports/local_test_run/
+summary_figures/
+**/summary_figures/
+model/runs/
+**/general_audit_10k_v2/
+**/checkpoint_evaluation/
+**/chemistry_slide_evidence/
+**/pi_revision/
+
+# Credentials and anything that could carry one. No secret belongs in this
+# repository in any form, including in a command recorded in a notebook.
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.netrc
+.ssh/
+credentials*
+*secret*
+*token*
+.aws/
+.kube/
+
+# --------------------------------------------------------------- do NOT ignore
+# These are source and must stay tracked even though a rule above could match.
+!.gitignore
+!.gitattributes
+!tools/*.py
+!**/tests/fixtures/dict.txt
+!docs/**/*.md
+
+# ------------------------------------------- executed figure-gallery notebooks
+# These notebooks are large ONLY because they embed executed figure outputs
+# (base64 PNG/SVG of unpublished research figures). They are figure review and
+# gallery notebooks whose outputs are regenerable from the evidence trees, so
+# they are kept LOCALLY and excluded from the clone. Sizes at the time of this
+# revision are given so a reviewer can see what is being withheld and why.
+#
+# To publish any notebook's CODE without its outputs, run
+#     python tools/strip_notebook_outputs.py
+# which writes cleared, output-free copies under publication/notebooks_source/.
+# Those copies ARE tracked. Never un-ignore an executed notebook by deleting a
+# rule here; clear it instead.
+# 9.7 MiB
+heart-molecular-pretraining/cmri_model_figure_path_check_and_gallery.ipynb
+# 6.9 MiB
+heart-molecular-pretraining/CMRI_Model_PI_composite_figures.ipynb
+# 2.0 MiB
+heart-molecular-pretraining/cmri_model_find_and_review_original_figures.ipynb
+# 1.8 MiB
+heart-molecular-pretraining/cmri_model_rebuild_figures_svg.ipynb
+# 0.9 MiB
+heart-molecular-pretraining/cmri_heart_pi_composite_figures_v1.ipynb
+# 0.9 MiB
+heart-molecular-pretraining/CMRI_Model_PI_composite_figures_v2.ipynb
+*.executed.ipynb
+
+# Cleared, output-free notebook copies produced by tools/strip_notebook_outputs.py
+!publication/notebooks_source/
+!publication/notebooks_source/**
+
+# ------------------------------------ executed validation evidence notebooks
+# Preserved LOCALLY and on the HPC as historical evidence (the handoff requires
+# their executed outputs to be kept). Excluded from the clone because those
+# outputs are unpublished research results and internal paths. The cleared,
+# output-free copies under publication/notebooks_source/ carry the same code and
+# ARE tracked. A specific notebook may be added back by name in a review commit
+# once CMRI clears its outputs.
+# <relative path>  <size>  <embedded outputs>
+# 0.05 MiB, 32 embedded output(s)
+validation/notebooks/chemistry/HEART_Chemistry_Slide_Evidence.ipynb
+# 0.56 MiB, 23 embedded output(s)
+validation/notebooks/duplicates/HEART_Duplicate_Impact_Expanded_Evidence.ipynb
+# 0.12 MiB, 11 embedded output(s)
+validation/notebooks/duplicates/HEART_Duplicate_Impact_Quick_Test.ipynb
+# 2.04 MiB, 63 embedded output(s)
+validation/notebooks/general/General_Pretraining_Consolidated_Evidence_v4.ipynb
+# 1.13 MiB, 32 embedded output(s)
+validation/notebooks/general/HEART_H200_One_Notebook_Project_Results.ipynb
+# 2.32 MiB, 44 embedded output(s)
+validation/notebooks/lnpdb/CMRI_Model_AB_comparison.ipynb
+# 0.07 MiB, 3 embedded output(s)
+validation/notebooks/lnpdb/HEART_LNPDB_Priority2_AllInOne.ipynb
+# 1.51 MiB, 7 embedded output(s)
+validation/notebooks/lnpdb/HEART_LNPDB_Priority2_Executed.ipynb
+# KEPT (no embedded outputs): validation/notebooks/ugi/HEART_Ugi_Priority1_AutoFull_EN.ipynb
+# 0.87 MiB, 64 embedded output(s)
+validation/notebooks/ugi/HEART_Ugi_Priority1_AutoFull_Executed.ipynb
+
+# ----------------------------------- repository preparation (v0.1.0-rc1)
+# Three more executed notebooks that embed RENDERED figures (image/png) and so
+# carry unpublished research output, the same reason the gallery notebooks
+# above are ignored. Their output-free copies under publication/
+# notebooks_source/ carry the same code and ARE tracked.
+heart-molecular-pretraining/CMRI_Model_PI_composite_figures_v3.ipynb
+heart-molecular-pretraining/HEART_Ugi_LNPDB_Audit.ipynb
+heart-molecular-pretraining/model/pretrain/notebooks/Ugi_Conformer_4Tests_HomeCode_ProjectData.ipynb
+
+# Describes the review ZIP rather than the source, and carries that archive's
+# own sha256, so it is stale the moment the archive is rebuilt.
+reports/review_package_manifest.json

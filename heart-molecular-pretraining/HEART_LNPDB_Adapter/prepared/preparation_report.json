@@ -1,0 +1,22 @@
+{
+  "dictionary_checked": false,
+  "input_path": "/mnt/data/.heart_work/heart-molecular-pretraining/LNPDB.csv",
+  "input_sha256": "c87319241a4beef9291e5dcd82020d74d3a6c4faa2672180ddcfbbb639f2f6c4",
+  "max_heavy_atoms": 256,
+  "n_duplicate_formulation_rows_collapsed": 6962,
+  "n_missing_smiles_rows": 0,
+  "n_raw_formulation_rows": 19797,
+  "n_rejected_rows": 5,
+  "n_train": 12195,
+  "n_unique_eligible_molecules": 12830,
+  "n_valid": 635,
+  "prepared_sha256": "f54d766e7e4fc29196aa6e317e780d169a7d48c52b4a8abd7c655f9bcfbfa6e3",
+  "protonation": "preserve IL_SMILES (do not switch to IL_protonated_SMILES)",
+  "rejected_reasons": {
+    "too_many_heavy_atoms": 5
+  },
+  "stereochemistry": "preserve as in IL_SMILES; canonical isomeric SMILES",
+  "uses_experimental_targets": false,
+  "validation_split": "stable molecular identity hash; not a structural-family holdout",
+  "vocabulary_sha256": null
+}
