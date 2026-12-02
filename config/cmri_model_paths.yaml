@@ -191,7 +191,22 @@ training:
   n_gpu: 1
   seed: 1
   num_workers: 4
-  general_presentation_fraction: 0.0   # NO general replay in either arm
+  # General replay (BOTH arms). Superseded: the earlier zero-replay setting
+  # (general_presentation_fraction: 0.0) and the fixed-30% proposal.
+  # The replay fraction is NOT a configuration value: it is DERIVED at launch
+  # from the LUMI-lab reference data weights and the measured
+  # training-eligible record counts,
+  #   p_general = floor(wG*N_general) / (floor(wG*N_general) + floor(wV*N_virtual)),
+  # by pretrain/tools/check_source_sampler.py --derive-replay, and again by the
+  # task itself (--general-replay-mode reference-weights). LNPDB is taken from
+  # the virtual Ugi share, so both arms replay General identically.
+  # Informational only: no script reads this block (tools/cmri_model_paths.py
+  # reads `paths:` only); the arm launcher is the source of truth and
+  # tests/test_cmri_rc2_regressions.py keeps the two in agreement.
+  general_replay_mode: reference-weights
+  general_reference_weight: 0.5
+  virtual_reference_weight: 1.0
+  source_fraction_tolerance: 1.0e-6     # checked over max_steps (the schedule horizon)
   source_virtual_epoch_groups: 5000
   contrastive_loss: 10.0
   masked_token_loss: 0.5

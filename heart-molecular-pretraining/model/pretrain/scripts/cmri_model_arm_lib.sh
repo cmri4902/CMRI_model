@@ -230,6 +230,14 @@ cmri_arm_resolve() {
         --virtual-reference-weight "$CMRI_VIRTUAL_REFERENCE_WEIGHT"
         --source-virtual-epoch-groups "$CMRI_VIRTUAL_EPOCH_GROUPS"
         --source-mixture-report "$CMRI_SAVE_DIR/source_mixture_report.json"
+        # The source-fraction contract (tolerance 1e-6) is defined over the
+        # PRODUCTION budget. A smoke run and segment 1 of the early-checkpoint
+        # workflow stop earlier (--max-update N); they execute a prefix of the
+        # same deterministic schedule, which the task verifies is exactly the
+        # integer schedule. Without this the 1e-6 check would be evaluated
+        # over N*448 presentations, where rounding alone can exceed it.
+        --source-schedule-horizon-updates "$CMRI_MAX_STEPS"
+        --require-source-fraction-tolerance 1e-6
     )
     if [ -n "${CMRI_GENERAL_RECORDS:-}" ] && [ -n "${CMRI_VIRTUAL_RECORDS:-}" ]; then
         CMRI_TASK_ARGS+=(--general-record-count "$CMRI_GENERAL_RECORDS"
@@ -295,6 +303,8 @@ valid_subsets              $CMRI_VALID
 save_interval_updates      1000
 validate_interval_updates  1000
 virtual_epoch_groups       $CMRI_VIRTUAL_EPOCH_GROUPS
+source_schedule_horizon    $CMRI_MAX_STEPS
+source_fraction_tolerance  1e-6
 output_root                $CMRI_OUTPUT_ROOT
 save_dir                   $CMRI_SAVE_DIR
 gpu_nodelist               ${CMRI_GPU_NODELIST:-<unset: default applies>}
@@ -609,7 +619,8 @@ cmri_arm_preflight() {
             --user-dir ./unimol --task "$CMRI_TASK" \
             --require-option --lnpdb-presentation-fraction \
             --require-option --general-presentation-fraction \
-            --require-option --source-virtual-epoch-groups >/dev/null 2>&1); then
+            --require-option --source-virtual-epoch-groups \
+            --require-option --source-schedule-horizon-updates >/dev/null 2>&1); then
         echo "  OK: $CMRI_TASK is registered with its options"
     else
         cmri_warn "could not verify the $CMRI_TASK registration here (Uni-Core may not be importable on this host). The launcher repeats this check and refuses to start if it fails."

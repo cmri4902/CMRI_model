@@ -1,5 +1,14 @@
 # Local test report
 
+> **v0.1.0-rc2 (2026-12-02):** see `docs/14_RC2_INTEGRATION_REPAIR.md` §8.
+> In short: 23 + 2 + 15 targeted rc2 tests and the validation suite (112 passed,
+> 2 skipped) ran on a CPU workstation against the exact HPC Uni-Core commit. The
+> full pretrain suite was **stopped at 420/628** by instruction, so it is **not**
+> reported as passed. Four failures in rc1-identical tests are listed there,
+> unclassified until the HPC re-runs them. Runtime verification is now
+> HPC-only (`scripts/cmri_rc2_hpc_verify.sh`). The sections below describe the
+> rc1 delivery.
+
 **Date:** 2026-12-01 (re-run after the FINAL-CONFIGURATION pass: General
 replay derived from the LUMI-lab reference weights in both arms, on top of the
 review-response pass)

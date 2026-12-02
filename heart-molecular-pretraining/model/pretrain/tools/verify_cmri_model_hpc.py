@@ -77,6 +77,9 @@ BLOCKED_TEST_MODULES = [
     "tests/test_continual_scripts.py", "tests/test_continual_loader.py",
     "tests/test_registry.py", "tests/test_notebook.py",
     "tests/test_fixture_data.py", "tests/test_inspect_lmdb.py",
+    # rc2: regression tests for the HPC-confirmed defects (no torch needed,
+    # but they must run in heart_gpu against the deployed tree as well)
+    "tests/test_cmri_rc2_regressions.py",
     "tests/integration",
 ]
 
@@ -530,6 +533,10 @@ def arm_training_argv(model_root, data_dir, lipid_splits, lnpdb_splits, fraction
             "--general-reference-weight", str(general_weight),
             "--virtual-reference-weight", str(virtual_weight),
             "--source-virtual-epoch-groups", "64",
+            # same contract as the arm launcher: tolerance 1e-6 over the
+            # production horizon of 200000 updates
+            "--source-schedule-horizon-updates", "200000",
+            "--require-source-fraction-tolerance", "1e-6",
             "--num-workers", "0"]
     if general_records and virtual_records:
         argv += ["--general-record-count", str(general_records),

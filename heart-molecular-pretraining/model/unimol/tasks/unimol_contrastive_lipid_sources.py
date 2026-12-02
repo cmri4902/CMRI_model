@@ -63,6 +63,8 @@ from unimol.data.source_weighted_dataset import (
     count_lmdb_records,
     cumulative_source_total,
     derive_general_replay_fraction,
+    schedule_quantisation_bound,
+    summed_schedule_totals,
 )
 from unimol.tasks.unimol_contrastive import PairSampledNestedDictionaryDataset
 from unimol.tasks.unimol_contrastive_continual import UniMolTaskContrastiveContinual
@@ -146,8 +148,17 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
             help="write the realised source schedule and exposure report to this JSON file")
         parser.add_argument(
             "--require-source-fraction-tolerance", type=float, default=1e-6,
-            help="refuse to start if the schedule's realised fraction over the planned run "
+            help="refuse to start if the schedule's realised fraction over the schedule horizon "
                  "deviates from the requested fraction by more than this")
+        parser.add_argument(
+            "--source-schedule-horizon-updates", type=int, default=None,
+            help="CMRI_model: the update budget the source-fraction contract is defined over "
+                 "(the production run, 200000). Defaults to --max-update. The arm launchers "
+                 "pass the PRODUCTION budget even when this invocation stops earlier (a smoke "
+                 "run, or segment 1 of the early-checkpoint workflow), because those runs "
+                 "execute a PREFIX of the same deterministic schedule: the tolerance is checked "
+                 "over the horizon, and the prefix is checked to be exactly the integer "
+                 "schedule. Must be >= --max-update.")
 
     # ------------------------------------------------------------------ helpers
     def _planned_groups(self):
@@ -156,6 +167,21 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
         freq = getattr(self.args, "update_freq", [1])
         freq = int(freq[0]) if isinstance(freq, (list, tuple)) and freq else int(freq or 1)
         return max(1, max_update * max(1, freq))
+
+    def _horizon_groups(self, planned_groups):
+        """Groups of the run the source-fraction contract is defined over."""
+        horizon = getattr(self.args, "source_schedule_horizon_updates", None)
+        if horizon is None:
+            return planned_groups
+        freq = getattr(self.args, "update_freq", [1])
+        freq = int(freq[0]) if isinstance(freq, (list, tuple)) and freq else int(freq or 1)
+        horizon_groups = int(horizon) * max(1, freq)
+        if horizon_groups < planned_groups:
+            raise ValueError(
+                "--source-schedule-horizon-updates %d covers %d groups but this run plans %d "
+                "(--max-update x --update-freq). The horizon is the full production budget; "
+                "a run cannot be longer than it." % (int(horizon), horizon_groups, planned_groups))
+        return horizon_groups
 
     def _group_size(self):
         size = int(getattr(self.args, "batch_size", 0) or 0)
@@ -353,6 +379,10 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
     def load_dataset(self, split, combine=False, **kwargs):
         if split == TRAIN_SPLIT:
             raw_dataset, report = self._build_train_source(split)
+            # Keep a handle on the sampler itself: `raw_dataset` is rebound to
+            # the Add2DConformerDataset wrapper below, and the epoch check must
+            # read the SAMPLER's offset after going through the full chain.
+            self._train_sampler = raw_dataset
         elif split in VALID_SPLITS:
             raw_dataset, report = self._build_valid_source(split)
         else:
@@ -384,7 +414,7 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
         # space would destroy the exact per-group source composition that the
         # whole design rests on. The task already disables Uni-Core shuffling.
         if split == TRAIN_SPLIT:
-            self._verify_epoch_propagation(dataset, raw_dataset)
+            self._verify_epoch_propagation(dataset, self._train_sampler)
         self.datasets[split] = dataset
 
     def _write_plain_report(self, path, split, report):
@@ -448,23 +478,10 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
             max_open_envs=getattr(self.args, "max_open_lmdb_envs", 64),
             three_d_counts=three_d or None)
 
-        # Validate the schedule empirically over the PLANNED run, not just the
-        # virtual epoch, and refuse a configuration that cannot honour it.
+        horizon_groups = self._horizon_groups(planned_groups)
         tol = float(getattr(self.args, "require_source_fraction_tolerance", 1e-6))
-        realised = {}
-        for si, name in enumerate(dataset.source_names):
-            planned = cumulative_source_total(planned_groups, group_size, dataset.fractions[si])
-            realised[name] = planned / float(planned_groups * group_size)
-        residual = 1.0 - sum(v for k, v in realised.items() if k != dataset.source_names[-1])
-        realised[dataset.source_names[-1]] = residual
-        for si, name in enumerate(dataset.source_names):
-            if abs(realised[name] - dataset.fractions[si]) > tol:
-                raise ValueError(
-                    "source %r: the integer group schedule realises %.9f of the presentations "
-                    "over %d groups of %d but %.9f was requested (tolerance %g). Report this as "
-                    "a blocker; do not silently change the ratio or the training budget."
-                    % (name, realised[name], planned_groups, group_size,
-                       dataset.fractions[si], tol))
+        realised, schedule_check = self._check_schedule(
+            dataset, group_size, planned_groups, horizon_groups, tol)
 
         report = dict(dataset.exposure_report())
         report.update({
@@ -480,8 +497,11 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
                 cumulative_source_total(planned_groups, group_size, f_lnpdb),
             "planned_groups_for_this_run": planned_groups,
             "planned_presentations_for_this_run": planned_groups * group_size,
+            "schedule_horizon_groups": horizon_groups,
+            "schedule_horizon_presentations": horizon_groups * group_size,
             "virtual_epoch_groups": virtual_epoch,
-            "realised_fraction_over_planned_run": realised,
+            "realised_fraction_over_schedule_horizon": realised,
+            "schedule_check": schedule_check,
             "source_meta": metas,
             "contrastive_view_mode": getattr(self.args, "contrastive_view_mode", None),
             "fixed_training_budget_note":
@@ -491,10 +511,92 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
         })
         for line in dataset.mixture_summary().splitlines():
             logger.info("%s", line)
-        logger.info("arm %s: %d planned groups, realised fractions %s",
-                    report["arm_label"], planned_groups,
+        logger.info("arm %s: %d planned groups (horizon %d), realised fractions over the horizon %s",
+                    report["arm_label"], planned_groups, horizon_groups,
                     {k: round(v, 9) for k, v in realised.items()})
         return dataset, report
+
+    @staticmethod
+    def _check_schedule(dataset, group_size, planned_groups, horizon_groups, tol):
+        """Two checks, kept apart because they answer different questions.
+
+        1. THE CONTRACT, over the schedule horizon (the production budget):
+           the realised fraction of every source must match the requested one
+           to within ``tol`` (production 1e-6, never relaxed). The totals are
+           obtained by summing the per-group integer counts, and must equal
+           the closed form floor(N*f) exactly.
+
+        2. THIS INVOCATION, which may be a prefix of the horizon (a smoke run,
+           or segment 1 of the early-checkpoint workflow): its per-source
+           totals must be EXACTLY the integer schedule, floor(N_p*f) for the
+           scheduled sources and the remainder for the absorber. That is an
+           integer equality, stricter than any tolerance. Its realised
+           fraction is reported together with the quantisation bound
+           (n_sources-1)/N_p; it is not compared with ``tol`` because, when
+           1/N_p > tol, NO integer allocation of N_p presentations can meet
+           ``tol`` -- the deviation is rounding, not a sampler defect.
+        """
+        names = dataset.source_names
+        fractions = dataset.fractions
+
+        def exact_totals(n_groups):
+            summed = summed_schedule_totals(n_groups, group_size, fractions)
+            closed = [cumulative_source_total(n_groups, group_size, f) for f in fractions[:-1]]
+            closed.append(n_groups * group_size - sum(closed))
+            if summed != closed:
+                raise AssertionError(
+                    "the per-group schedule sums to %s over %d groups but the closed form gives "
+                    "%s; the integer schedule is not telescoping" % (summed, n_groups, closed))
+            return summed
+
+        n_h = horizon_groups * group_size
+        totals_h = exact_totals(horizon_groups)
+        realised = {name: totals_h[si] / float(n_h) for si, name in enumerate(names)}
+        for si, name in enumerate(names):
+            if abs(realised[name] - fractions[si]) > tol:
+                raise ValueError(
+                    "source %r: the integer group schedule realises %.9f of the presentations "
+                    "over the %d-group horizon of %d but %.9f was requested (tolerance %g; the "
+                    "rounding bound at this horizon is %.3g). Report this as a blocker; do not "
+                    "silently change the ratio or the training budget."
+                    % (name, realised[name], horizon_groups, group_size, fractions[si], tol,
+                       schedule_quantisation_bound(n_h, len(names))))
+
+        n_p = planned_groups * group_size
+        totals_p = exact_totals(planned_groups)
+        bound_p = schedule_quantisation_bound(n_p, len(names))
+        prefix = {}
+        for si, name in enumerate(names):
+            frac = totals_p[si] / float(n_p)
+            dev = abs(frac - fractions[si])
+            if dev >= bound_p + 1e-15:
+                raise AssertionError(
+                    "source %r: %d presentations over the %d planned groups deviate by %.3g, "
+                    "beyond the rounding bound %.3g" % (name, totals_p[si], planned_groups, dev,
+                                                        bound_p))
+            prefix[name] = {"presentations": totals_p[si], "realised_fraction": frac,
+                            "deviation": dev}
+        check = {
+            "tolerance": tol,
+            "horizon_groups": horizon_groups,
+            "horizon_presentations": n_h,
+            "horizon_quantisation_bound": schedule_quantisation_bound(n_h, len(names)),
+            "horizon_presentations_per_source": dict(zip(names, totals_h)),
+            "this_invocation_groups": planned_groups,
+            "this_invocation_is_prefix": planned_groups < horizon_groups,
+            "this_invocation_quantisation_bound": bound_p,
+            "this_invocation_tolerance_attainable": bound_p <= tol,
+            "this_invocation": prefix,
+            "note": "The tolerance is the contract over the horizon (production budget). A "
+                    "shorter invocation executes the first groups of the SAME schedule; its "
+                    "totals are verified to be exactly the integer schedule, and its deviation "
+                    "from the target is rounding only (< the quantisation bound).",
+        }
+        if planned_groups < horizon_groups:
+            logger.info("this invocation runs %d of the %d horizon groups (a prefix of the same "
+                        "schedule); prefix deviation is rounding only, bound %.3g",
+                        planned_groups, horizon_groups, bound_p)
+        return realised, check
 
     def _build_valid_source(self, split):
         source = VALID_SPLITS[split]
@@ -537,15 +639,26 @@ class UniMolTaskContrastiveLipidSources(UniMolTaskContrastiveContinual):
         on every wrapper in between forwarding it, so it is checked here
         instead of assumed.
         """
-        if not hasattr(raw_source, "set_epoch"):
-            raise RuntimeError("the source dataset has no set_epoch(); cannot continue the "
-                               "schedule across epochs")
+        if not hasattr(raw_source, "set_epoch") or not hasattr(raw_source, "epoch_group_offset"):
+            raise RuntimeError("expected the SourceWeightedLMDBDataset itself (with set_epoch and "
+                               "epoch_group_offset), got %s. Pass the sampler, not a wrapper."
+                               % type(raw_source).__name__)
+        active_epoch = raw_source.epoch
+        dataset.set_epoch(1)
         before = raw_source.epoch_group_offset()
         try:
             dataset.set_epoch(2)
             after = raw_source.epoch_group_offset()
+            # a constructor-style set_epoch(None) must not reset the active epoch
+            dataset.set_epoch(None)
+            after_none = raw_source.epoch_group_offset()
         finally:
-            dataset.set_epoch(1)
+            # restore the WHOLE chain (every wrapper caches its own epoch)
+            dataset.set_epoch(active_epoch)
+        if after_none != after:
+            raise RuntimeError(
+                "set_epoch(None) moved the source schedule from offset %r to %r; a wrapper "
+                "constructor would restart a resumed run's schedule" % (after, after_none))
         expected = raw_source.n_groups
         if after != expected or before != 0:
             raise RuntimeError(

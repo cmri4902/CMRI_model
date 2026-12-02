@@ -1,6 +1,7 @@
 # AI-use disclosure
 
-**Scope:** the `CMRI_model` deployment tree in this repository, v0.1.0-rc1.
+**Scope:** the `CMRI_model` deployment tree in this repository, v0.1.0-rc1 and
+the v0.1.0-rc2 integration repair (`docs/14_RC2_INTEGRATION_REPAIR.md`).
 
 ## What AI assistance was used for
 
@@ -17,7 +18,10 @@ AI assistance covered:
   integration;
 * the HPC verification tool and its ten checks;
 * the preflight, readiness, holdout and audit tooling;
-* the local test suites; and
+* the local test suites;
+* the v0.1.0-rc2 integration repair: reproducing the HPC failures against the
+  pinned Uni-Core, the epoch/cache/tolerance-horizon fixes and their
+  regression tests; and
 * the documentation under `docs/` and this repository's `CHANGELOG.md`.
 
 AI assistance was **not** used to generate scientific data, experimental
@@ -33,7 +37,7 @@ recorded in `docs/04_CONTINUAL_ARMS_DESIGN.md`. The General replay fraction is
 **derived** from measured dataset record counts rather than chosen; see §2 of
 that document.
 
-## Verification status at v0.1.0-rc1
+## Verification status at v0.1.0-rc1 (unchanged at rc2)
 
 **HPC runtime verification is pending.** The following are implemented and
 locally tested but **not** verified against the cluster:
@@ -42,8 +46,9 @@ locally tested but **not** verified against the cluster:
   from (~38.33% is the historical expectation, not a measurement);
 * every GPU-dependent check, including the batch-448 fp16 production-scale
   step and its peak-memory figure;
-* the real Uni-Core batch-iterator composition tests, which are written but
-  have not executed anywhere;
+* the real Uni-Core batch-iterator composition tests: at rc2 they execute and
+  pass on a CPU workstation against the pinned Uni-Core (`ace6fae`), but have
+  not yet been re-run in `heart_gpu` on the HPC;
 * the reserved experimental holdout, which is **UNRESOLVED** because the
   reserved identity list is unavailable.
 

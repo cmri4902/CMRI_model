@@ -1,5 +1,54 @@
 # Changelog
 
+## v0.1.0-rc2 (prepared 2026-12-02; NOT tagged, awaiting authorisation) — HPC integration repair
+
+Input: the HPC debugging package `cmri_debug_audit.zip`. Full analysis in
+`docs/14_RC2_INTEGRATION_REPAIR.md`. **Nothing was submitted, trained, pushed,
+uploaded or tagged; no checkpoint, LMDB, protected file or scientific setting
+changed. Not production-ready until the HPC verification in docs/14 §9 runs.**
+
+### Fixed — production code
+* `SourceWeightedLMDBDataset.set_epoch(None)` raised `TypeError`
+  (`Add2DConformerDataset.__init__` forwards `None`); it is now a no-op that
+  keeps the active epoch. `epoch < 1` is refused.
+* The load-time epoch-propagation check received `Add2DConformerDataset`
+  instead of the sampler. It now gets the sampler, refuses anything else,
+  also proves `set_epoch(None)` cannot move the schedule, and restores the
+  epoch it found on the whole wrapper chain. Not disabled, not weakened.
+* The sampler's record cache was keyed on the index alone although the record
+  behind an index depends on the epoch; now keyed on `(epoch_offset, idx)`.
+  `can_reuse_epoch_itr_across_epochs = False` is stated explicitly.
+* The 1e-6 source-fraction tolerance was checked over the invocation's own
+  `--max-update`, so a 200-update smoke run (and segment 1 of a production
+  run, for ~55% of plausible record counts) refused to start from integer
+  rounding alone. New `--source-schedule-horizon-updates`: the unchanged 1e-6
+  is checked over the production horizon (200,000 updates), and a shorter
+  invocation is checked to be EXACTLY the integer-schedule prefix. The arm
+  launcher and the verifier pass the horizon.
+
+### Fixed — configuration
+* `config/cmri_model_paths.yaml`: the superseded
+  `general_presentation_fraction: 0.0` is replaced by the derived-replay
+  description (mode and reference weights, no percentage). Nothing consumed it.
+
+### Tests
+* `tests/integration/test_cmri_arm_batch_composition.py` rewritten: products/
+  lmdb keys, `batch_size` API, `mask_prob 0.15`, production argv through
+  Uni-Core's own parser, disjoint source pools, the real collater structure,
+  view alignment independent of masking, epochs, resume, validation subsets,
+  448-molecule groups. 23 tests.
+* New `tests/integration/test_cmri_arm_trainer_e2e.py`: the real
+  `unicore-train` across an epoch boundary; resume bit-identical (2 tests).
+* New `tests/test_cmri_rc2_regressions.py`: no-torch regressions, the frozen
+  configuration, protected General files unchanged (14 tests).
+* New `scripts/cmri_rc2_hpc_verify.sh`: one HPC verification run per stage
+  (`--login` CPU, `--gpu` inside an allocation), everything captured in one
+  report directory and archive. It never submits or trains; `--print-gpu-submit`
+  only prints the sbatch command.
+* The targeted rc2 tests were executed on a CPU workstation against the
+  pinned Uni-Core `ace6fae` (exact HPC commit); the full local suite was
+  stopped part-way by instruction. **Nothing has run on the HPC yet.**
+
 ## 2026-12-01 (later) — FINAL SCIENTIFIC CONFIGURATION: General replay in both arms, derived
 
 Per `CMRI_model_FINAL_SCIENTIFIC_CONFIGURATION.md`, which supersedes every

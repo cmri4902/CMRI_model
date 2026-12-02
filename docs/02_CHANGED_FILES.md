@@ -1,5 +1,28 @@
 # Changed-file report
 
+## v0.1.0-rc2 delta (against `v0.1.0-rc1`)
+
+Exact list and reasons: `docs/14_RC2_INTEGRATION_REPAIR.md` §7.
+
+* **Modified, 11:** production `unimol/data/source_weighted_dataset.py`,
+  `unimol/tasks/unimol_contrastive_lipid_sources.py` and
+  `pretrain/scripts/cmri_model_arm_lib.sh`; tool
+  `pretrain/tools/verify_cmri_model_hpc.py`; config
+  `config/cmri_model_paths.yaml`; test
+  `tests/integration/test_cmri_arm_batch_composition.py`; records
+  `AI_USE.md`, `CHANGELOG.md`, `docs/00_STATUS.md`, `docs/02_CHANGED_FILES.md`
+  and `docs/06_TEST_REPORT.md`.
+* **Added, 4:** `pretrain/scripts/cmri_rc2_hpc_verify.sh`,
+  `tests/test_cmri_rc2_regressions.py`,
+  `tests/integration/test_cmri_arm_trainer_e2e.py` and
+  `docs/14_RC2_INTEGRATION_REPAIR.md`.
+* **Removed:** 0.
+
+**No protected file changed** (`test_no_protected_general_file_changed`).
+The tables below describe the rc1
+delivery and were not regenerated.
+
+
 Computed by hashing every file in the delivered tree against the pristine ZIP
 extraction. Machine-readable version with full sha256 for every entry:
 `reports/local_test_run/changed_files.json`.

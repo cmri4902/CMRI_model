@@ -105,6 +105,42 @@ def cumulative_source_total(n_groups, group_size, fraction):
     return int(np.floor(int(n_groups) * int(group_size) * float(fraction)))
 
 
+def summed_schedule_totals(n_groups, group_size, fractions, start_group=0):
+    """Per-source presentation totals over groups [start, start + n_groups),
+    obtained by SUMMING the per-group integer counts -- the schedule the
+    sampler actually executes -- rather than by the closed form.
+
+    Vectorised; the arithmetic is the same float64 expression as
+    `deterministic_group_counts`, so the sum is exactly what the sampler
+    delivers. The last source absorbs the residual, as in the sampler.
+    """
+    g = np.arange(int(start_group), int(start_group) + int(n_groups), dtype=np.int64)
+    n = int(group_size)
+    totals = []
+    for f in fractions[:-1]:
+        per_group = (np.floor((g + 1) * n * float(f)).astype(np.int64)
+                     - np.floor(g * n * float(f)).astype(np.int64))
+        if (per_group < 0).any():
+            raise ValueError("negative per-group count in the schedule")
+        totals.append(int(per_group.sum()))
+    totals.append(int(n_groups) * n - sum(totals))
+    return totals
+
+
+def schedule_quantisation_bound(n_presentations, n_sources):
+    """Largest deviation the integer schedule can have from the requested
+    fractions over ``n_presentations``, from rounding alone.
+
+    A scheduled source receives floor(N*f) presentations, so its realised
+    fraction is below f by less than 1/N. The residual source absorbs the
+    other sources' rounding, so it is above its target by less than
+    (n_sources - 1)/N. No integer allocation of N presentations can do better
+    than (distance of N*f to the nearest integer)/N, so a tolerance smaller
+    than this bound is unattainable at that N -- for ANY sampler.
+    """
+    return max(1, int(n_sources) - 1) / float(n_presentations)
+
+
 class ReplayDerivationError(ValueError):
     """The General replay fraction could not be derived. Never defaulted."""
 
@@ -385,8 +421,17 @@ class SourceWeightedLMDBDataset:
 
         `unimol_contrastive_lipid_sources` verifies at load time that
         Uni-Core's wrapper chain actually reaches this method.
+
+        ``epoch=None`` is a no-op that keeps the ACTIVE epoch.
+        ``Add2DConformerDataset.__init__`` calls ``self.set_epoch(None)`` and
+        Uni-Core's ``BaseWrapperDataset.set_epoch`` forwards it here; resetting to epoch 1 on that call would silently
+        restart the schedule of a resumed run whenever a wrapper is built.
         """
-        epoch = max(1, int(epoch))
+        if epoch is None:
+            return
+        epoch = int(epoch)
+        if epoch < 1:
+            raise ValueError("set_epoch(%r): Uni-Core epochs start at 1" % (epoch,))
         offset = (epoch - 1) * self.n_groups
         if offset != self._epoch_offset:
             self._group_cache.clear()
@@ -395,6 +440,15 @@ class SourceWeightedLMDBDataset:
 
     def epoch_group_offset(self):
         return self._epoch_offset
+
+    @property
+    def epoch(self):
+        return self._epoch
+
+    # The batches (index ranges) are identical in every epoch, but the
+    # records behind them are not: Uni-Core must call set_epoch() for each
+    # epoch, so a cached EpochBatchIterator is never reused across epochs.
+    can_reuse_epoch_itr_across_epochs = False
 
     def global_group_index(self, group_index):
         return self._epoch_offset + int(group_index)
@@ -621,8 +675,19 @@ class SourceWeightedLMDBDataset:
     def __len__(self):
         return self._len
 
-    @lru_cache(maxsize=16)
     def __getitem__(self, idx):
+        # The record behind an index DEPENDS ON THE EPOCH (the offset shifts
+        # the global group), so the cache key must include it. A cache keyed
+        # on idx alone (as LMDBDataset's is, correctly, for a static index
+        # space) would hand epoch 2 the epoch-1 molecule for any index read
+        # shortly before the epoch boundary.
+        return self._read_record(self._epoch_offset, int(idx))
+
+    @lru_cache(maxsize=16)
+    def _read_record(self, epoch_offset, idx):
+        if epoch_offset != self._epoch_offset:          # defensive: never serve a stale epoch
+            raise AssertionError("record cache asked for epoch offset %d while %d is active"
+                                 % (epoch_offset, self._epoch_offset))
         _, shard_index, record_index = self.locate(idx)
         with self._get_env(shard_index).begin() as txn:
             raw = txn.get("{}".format(record_index).encode("ascii"))
